@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estudio 360 · Imaxes equirectangulares para visores 360°</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%236AAE1E%22 stroke=%22%2338242B%22 stroke-width=%222%22/%3E%3Ctext x=%2216%22 y=%2221%22 text-anchor=%22middle%22 font-family=%22Arial%22 font-weight=%22700%22 font-size=%2213%22 fill=%22%231C2024%22%3ERX%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Crea prompts para xerar imaxes 360° con IA e prepáraas para visores de realidade virtual. Todo funciona no navegador.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Lexend:wght@600;700&display=swap">
+<style>
+/* VOICE: cercano e práctico, de docente para docentes; frases curtas e accións claras.
+   IDEA: o caderno da ilustración da árbore: trazos de rotulador negro, cores planas e sombras desprazadas como adhesivos.
+   PICTURE: a ilustración orixinal no inicio; cada bloque cun selo circular debuxado co mesmo trazo.
+   COLOUR and TYPE: as oito cores do tronco (ceo, herba, lima, area, lousa, terra, tella, viño) sobre papel #F5F3EF; Lexend para títulos, Inter para o texto.
+   LAYOUT: cabeceira viño fixa coa franxa de cores; bandas a todo o ancho por páxina; contido ata 1240px; unha columna en móbil. */
+
+/* ====== CORES (edita aquí a paleta) ====== */
+:root{
+  --ceo:#27A7E1;--herba:#2E7A0E;--lima:#6AAE1E;--area:#DCD9C3;
+  --lousa:#557A88;--terra:#6A3F28;--tella:#A9554F;--vino:#38242B;
+  --bg:#F5F3EF;--panel:#FFFFFF;--ink:#1C2024;--suave:#4A5058;
+  --trazo:#2A2A2A;--sombra:#2A2A2A;--zona:#F5F3EF;--foco:#1F7FB0;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]){--bg:#1E1519;--panel:#2B1F24;--ink:#F5F3EF;--suave:#D3CBC3;--trazo:#DCD9C3;--sombra:#0B0708;--zona:#1E1519;--foco:#7CCBF0;color-scheme:dark}
+}
+:root[data-theme=dark]{--bg:#1E1519;--panel:#2B1F24;--ink:#F5F3EF;--suave:#D3CBC3;--trazo:#DCD9C3;--sombra:#0B0708;--zona:#1E1519;--foco:#7CCBF0;color-scheme:dark}
+
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:90px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Lexend,Inter,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);font-weight:700}
+h2{font-size:clamp(25px,3vw,32px);font-weight:700}
+h3{font-size:19px;font-weight:600;line-height:1.25}
+p{margin:0}
+a{color:inherit}
+img{max-width:100%;height:auto;display:block}
+ul,ol{margin:0;padding:0;list-style:none}
+:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+h1[tabindex="-1"]:focus{outline:none}
+.envolt{max-width:1240px;margin:0 auto;padding-inline:clamp(16px,4vw,40px)}
+.saltar{position:absolute;left:-999px;top:8px;z-index:50;background:var(--panel);padding:10px 14px;border:2px solid var(--trazo);border-radius:10px}
+.saltar:focus{left:8px}
+.ico{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+/* ====== CABECEIRA ====== */
+.cab{position:sticky;top:0;z-index:30;background:var(--vino);color:#F5F3EF}
+.cab .envolt{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px}
+.marca{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:Lexend,Inter,sans-serif;font-weight:700;font-size:19px;white-space:nowrap}
+.selo{flex:none;width:42px;height:42px;border-radius:12px;background:var(--lima);color:#1C2024;display:grid;place-items:center;border:2px solid #F5F3EF;font-size:16px;box-shadow:2px 2px 0 #0B0708}
+.menu ul{display:flex;gap:0;flex-wrap:nowrap;justify-content:flex-end}
+.menu a{display:flex;align-items:center;min-height:44px;padding:0 9px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px;border:2px solid transparent;white-space:nowrap}
+.menu a:hover{border-color:#8C7A80}
+.menu a[aria-current=page]{background:var(--lima);color:#1C2024;border-color:#F5F3EF}
+.botonmenu{display:none;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #F5F3EF;background:transparent;color:#F5F3EF;font:600 15px Inter,sans-serif;cursor:pointer}
+.franxa{display:flex;height:10px;border-top:2px solid #0B0708;border-bottom:2px solid #0B0708}
+.franxa i{flex:1}
+@media (max-width:1260px){
+  .botonmenu{display:inline-flex}
+  .menu{display:none;position:absolute;left:0;right:0;top:100%;background:var(--vino);padding:10px clamp(16px,4vw,40px) 18px;border-bottom:3px solid #0B0708}
+  .menu.aberto{display:block}
+  .menu ul{flex-direction:column;align-items:stretch}
+  .menu a{font-size:16px}
+}
+
+/* ====== BOTÓNS ====== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border:2px solid var(--trazo);border-radius:12px;background:var(--panel);color:var(--ink);font:700 16px Inter,sans-serif;text-decoration:none;box-shadow:3px 3px 0 var(--sombra);cursor:pointer;transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--sombra)}
+.btn:active{transform:translate(2px,2px);box-shadow:none}
+.btn.verde{background:var(--herba);color:#fff}
+.btn.ceo{background:var(--ceo);color:#1C2024}
+.btn.lima{background:var(--lima);color:#1C2024}
+.btn.area{background:var(--area);color:#1C2024}
+.btn[disabled],.btn[aria-disabled=true]{background:var(--zona);color:var(--suave);box-shadow:none;cursor:not-allowed;opacity:.65;transform:none}
+.btn.peq{min-height:44px;padding:0 14px;font-size:14px}
+
+/* ====== INICIO ====== */
+.heroe{padding-block:clamp(28px,5vw,64px) clamp(24px,4vw,48px)}
+.heroe .envolt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(20px,4vw,56px);align-items:center}
+.pilula{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:2px solid var(--trazo);border-radius:999px;background:var(--panel);font-weight:600;font-size:14px;margin-bottom:18px}
+.pilula b{width:10px;height:10px;border-radius:50%;background:var(--herba)}
+.lead{font-size:17px;max-width:60ch;margin-top:18px;color:var(--suave)}
+.accions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.arbore{animation:flota 7s ease-in-out infinite}
+@keyframes flota{50%{transform:translateY(-8px) rotate(-.6deg)}}
+.novidade{display:flex;align-items:center;gap:14px;margin-top:28px;padding:14px 16px;border:2px solid var(--trazo);border-radius:14px;background:var(--panel);box-shadow:3px 3px 0 var(--sombra);text-decoration:none;max-width:520px}
+.novidade .mini{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--herba);color:#fff;border:2px solid var(--trazo);flex:none}
+.novidade small{display:block;color:var(--suave);font-size:14px}
+.bloque{padding-block:clamp(32px,5vw,64px)}
+.bloque>h2,.bloque .titsec{margin-bottom:24px}
+.titsec{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.titsec p{color:var(--suave);max-width:60ch}
+.grella{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:22px}
+.tarx{display:flex;flex-direction:column;background:var(--panel);border:2px solid var(--trazo);border-radius:18px;box-shadow:5px 5px 0 var(--sombra);overflow:hidden;text-decoration:none;color:var(--ink);transition:transform .15s,box-shadow .15s}
+.tarx:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--sombra)}
+.tarx .cara{display:flex;align-items:center;gap:12px;padding:18px;border-bottom:2px solid var(--trazo)}
+.tarx .cara .ico{width:46px;height:46px;stroke-width:2.2}
+.tarx .corpo{display:flex;flex-direction:column;gap:12px;padding:16px 18px 18px;flex:1}
+.tarx .corpo p{color:var(--suave)}
+.tarx .ir{margin-top:auto;font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px}
+.c-qr{background:var(--lima);color:#1C2024;--ac:var(--lima)}
+.c-ra{background:var(--ceo);color:#1C2024;--ac:var(--ceo)}
+.c-rv{background:var(--vino);color:#F5F3EF;--ac:var(--vino)}
+.c-meta{background:var(--terra);color:#F5F3EF;--ac:var(--terra)}
+.c-ia{background:var(--tella);color:#fff;--ac:var(--tella)}
+.c-e360{background:var(--herba);color:#fff;--ac:var(--herba)}
+.c-lig{background:var(--area);color:#1C2024;--ac:var(--area)}
+.c-cont{background:var(--lousa);color:#fff;--ac:var(--lousa)}
+.quen{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:24px;align-items:center;padding:22px;background:var(--panel);border:2px solid var(--trazo);border-radius:18px;box-shadow:5px 5px 0 var(--sombra)}
+.quen img{width:96px;height:96px;object-fit:cover;object-position:50% 25%;border-radius:50%;border:2px solid var(--trazo);background:#fff}
+.quen p{color:var(--suave);margin-top:6px}
+@media (max-width:860px){
+  .heroe .envolt{grid-template-columns:minmax(0,1fr)}
+  .quen{grid-template-columns:auto minmax(0,1fr)}
+  .quen .btn{grid-column:1/-1}
+}
+
+/* ====== PÁXINAS DE BLOQUE ====== */
+.cabpax{border-bottom:3px solid var(--trazo)}
+.cabpax .envolt{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.6fr);gap:32px;align-items:center;padding-block:clamp(28px,5vw,60px)}
+.migas{font-size:14px;font-weight:600;margin-bottom:14px;opacity:.92}
+.migas a{text-decoration:underline;text-underline-offset:3px}
+.cabpax .lead{color:inherit;opacity:.95}
+.ilus{justify-self:center;position:relative;width:min(230px,58vw);aspect-ratio:1;border-radius:50%;background:#F5F3EF;color:#1C2024;border:3px solid #1C2024;box-shadow:7px 7px 0 #1C2024;display:grid;place-items:center}
+.ilus .ico{width:58%;height:58%;stroke-width:1.9}
+.conceptos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px}
+.conc{background:var(--panel);border:2px solid var(--trazo);border-radius:16px;padding:20px;box-shadow:4px 4px 0 var(--sombra)}
+.conc h3{margin-bottom:10px}
+.conc p{color:var(--suave)}
+.pasos{display:grid;gap:14px;counter-reset:paso}
+.pasos li{display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:start;padding:16px;background:var(--panel);border:2px solid var(--trazo);border-radius:14px}
+.pasos li::before{counter-increment:paso;content:counter(paso);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 18px Lexend,Inter,sans-serif;background:var(--ac,var(--lima));color:var(--acink,#1C2024);border:2px solid var(--trazo)}
+.pasos b{display:block;font-size:17px;margin-bottom:2px}
+.pasos span{color:var(--suave)}
+.dobre{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.ideas{display:grid;gap:10px}
+.ideas li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;background:var(--panel);border:2px solid var(--trazo);border-radius:12px}
+.ideas li .ico{width:22px;height:22px;margin-top:2px;color:var(--herba)}
+:root[data-theme=dark] .ideas li .ico{color:var(--lima)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ideas li .ico{color:var(--lima)}}
+.aviso{background:var(--area);color:#1C2024;border:2px solid var(--trazo);border-radius:16px;padding:20px 22px;box-shadow:4px 4px 0 var(--sombra)}
+.aviso h3{margin-bottom:12px}
+.aviso ul{display:grid;gap:10px}
+.aviso li{padding-left:22px;position:relative}
+.aviso li::before{content:"";position:absolute;left:2px;top:.6em;width:9px;height:9px;border-radius:2px;background:var(--tella);transform:rotate(45deg)}
+.ferrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:16px}
+.ferr{display:flex;flex-direction:column;gap:8px;padding:16px 18px;background:var(--panel);border:2px solid var(--trazo);border-radius:14px;box-shadow:3px 3px 0 var(--sombra);text-decoration:none;color:var(--ink);transition:transform .12s,box-shadow .12s}
+.ferr:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--sombra)}
+.ferr .nome{display:flex;justify-content:space-between;align-items:center;gap:10px;font:600 17px Lexend,Inter,sans-serif}
+.ferr .nome .ico{width:18px;height:18px}
+.ferr p{color:var(--suave);font-size:15px}
+.ferr small{font-size:13px;color:var(--suave);overflow-wrap:anywhere;margin-top:auto}
+.chamada{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;border:2px solid var(--trazo);border-radius:16px;background:var(--herba);color:#fff;box-shadow:4px 4px 0 var(--sombra)}
+.chamada p{max-width:62ch;opacity:.95;margin-top:4px}
+.chamada .btn{background:#F5F3EF;color:#1C2024;border-color:#1C2024}
+.exemplo{position:relative;margin-top:16px;padding:18px;border:2px solid var(--trazo);border-radius:14px;background:var(--zona);font:15px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.navpax{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:8px}
+@media (max-width:760px){
+  .cabpax .envolt{grid-template-columns:minmax(0,1fr)}
+  .ilus{width:116px;justify-self:start;order:-1;box-shadow:5px 5px 0 #1C2024}
+  .dobre{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ====== LIGAZÓNS ====== */
+.ferramentasbusca{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-bottom:28px}
+.campo{display:flex;flex-direction:column;gap:6px}
+.ferramentasbusca .campo{flex:1 1 280px}
+.campo label{font-size:14px;font-weight:700}
+.entrada{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--trazo);background:var(--panel);color:var(--ink);padding:0 14px;font:16px Inter,sans-serif}
+.filtros{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--trazo);background:var(--panel);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--vino);color:#F5F3EF;border-color:var(--vino)}
+:root[data-theme=dark] .chip[aria-pressed=true]{background:var(--lima);color:#1C2024;border-color:var(--lima)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .chip[aria-pressed=true]{background:var(--lima);color:#1C2024;border-color:var(--lima)}}
+.grupo{margin-bottom:40px}
+.grupo h2{display:flex;align-items:center;gap:12px;margin-bottom:18px;font-size:25px}
+.grupo h2 .marcador{width:40px;height:40px;border-radius:10px;border:2px solid var(--trazo);display:grid;place-items:center;flex:none}
+.grupo h2 .marcador .ico{width:24px;height:24px}
+.contador{font-size:14px;color:var(--suave)}
+.baleiro{padding:28px;border:2px dashed var(--trazo);border-radius:16px;text-align:center;color:var(--suave)}
+
+/* ====== CONTACTO ====== */
+.perfil{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:clamp(24px,4vw,56px);align-items:start}
+.retrato{position:sticky;top:110px;background:#fff;border:2px solid var(--trazo);border-radius:20px;padding:14px 14px 18px;box-shadow:6px 6px 0 var(--sombra);transform:rotate(-1.5deg);color:#1C2024;max-width:380px}
+.retrato img{border-radius:12px;width:100%}
+.retrato figcaption{padding:14px 6px 0}
+.retrato figcaption b{display:block;font:700 20px Lexend,Inter,sans-serif}
+.retrato figcaption span{font-size:15px;color:#4A5058}
+.bio{display:grid;gap:16px;font-size:17px}
+.bio p{max-width:68ch}
+.etiquetas{display:flex;flex-wrap:wrap;gap:8px}
+.etiquetas li{padding:6px 12px;border:2px solid var(--trazo);border-radius:999px;background:var(--panel);font-size:14px;font-weight:600}
+.correo{margin-top:8px;display:grid;gap:14px;padding:22px;border:2px solid var(--trazo);border-radius:18px;background:var(--lousa);color:#fff;box-shadow:5px 5px 0 var(--sombra)}
+.correo .enderezo{font:700 clamp(19px,2.6vw,24px) Lexend,Inter,sans-serif;overflow-wrap:anywhere;user-select:all}
+.correo .btn{background:#F5F3EF;color:#1C2024;border-color:#1C2024}
+.estado{font-size:14px;font-weight:600;min-height:1.4em}
+@media (max-width:760px){.perfil{grid-template-columns:minmax(0,1fr)}.retrato{max-width:300px;position:static}}
+@media (max-width:420px){.marca{font-size:17px;gap:8px}.selo{width:38px;height:38px}}
+
+/* ====== ESTUDIO 360 ====== */
+.pestanas{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px}
+.pest{min-height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--trazo);background:var(--panel);color:var(--ink);font:700 15px Inter,sans-serif;cursor:pointer}
+.pest[aria-pressed=true]{background:var(--herba);color:#fff;box-shadow:3px 3px 0 var(--sombra)}
+.explica{display:flex;flex-wrap:wrap;align-items:center;gap:24px;padding:20px 24px;border:2px solid var(--trazo);border-radius:18px;background:#DCEFF9;color:#1C2024;box-shadow:5px 5px 0 var(--sombra)}
+.explica div{flex:1 1 380px}
+.explica h2{font-size:22px;margin-bottom:8px}
+.explica p{font-size:15px}
+.e360cols{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-top:24px}
+.caixa{flex:1 1 420px;display:flex;flex-direction:column;gap:16px;padding:24px;background:var(--panel);border:2px solid var(--trazo);border-radius:18px;box-shadow:5px 5px 0 var(--sombra)}
+.caixa h2{font-size:22px}
+.grella2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:520px){.grella2{grid-template-columns:minmax(0,1fr)}}
+.campo .axuda{font-weight:400;color:var(--suave)}
+select.entrada{appearance:auto;padding-right:8px}
+.nota{font-size:14px;color:var(--suave);margin-top:-6px}
+.prompt{min-height:280px;padding:18px;border:1.5px solid var(--trazo);border-radius:12px;background:var(--zona);font:14px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+.prompt.baleiro{display:flex;align-items:center;justify-content:center;text-align:center;border:2px dashed var(--lousa);font:15px Inter,sans-serif;color:var(--suave);user-select:none}
+.msx{padding:10px 14px;border:2px solid var(--trazo);border-radius:10px;font-size:14px;font-weight:600}
+.msx.ok{background:#E3F2D3;color:#1E4A08}
+.msx.mal{background:#FBE9D7;color:#5A2E00}
+.cambiado{font-size:14px;color:#8A4B00}
+:root[data-theme=dark] .cambiado{color:#F2B670}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .cambiado{color:#F2B670}}
+.botons{display:flex;flex-wrap:wrap;gap:10px}
+.controis{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+.marcar{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;font-size:15px}
+.marcar input{width:20px;height:20px;accent-color:var(--herba)}
+.visor{position:relative;margin-top:24px;height:clamp(360px,62vh,600px);border:2px solid var(--trazo);border-radius:18px;overflow:hidden;background:var(--vino);box-shadow:5px 5px 0 var(--sombra)}
+.visor.arrastre{border:3px dashed var(--herba)}
+.visor canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.soltar{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:#1C2024;background-color:#DCEFF9;background-image:repeating-linear-gradient(0deg,#B9DFF2 0 1px,transparent 1px 64px),repeating-linear-gradient(90deg,#B9DFF2 0 1px,transparent 1px 64px)}
+.soltar b{font:700 22px Lexend,Inter,sans-serif}
+.soltar p{max-width:520px;font-size:15px}
+.preparando{position:absolute;inset:0;display:grid;place-items:center;background:#F5F3EFE6;color:#1C2024;font:700 18px Inter,sans-serif}
+.mandos{position:absolute;right:14px;top:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.mando{min-width:44px;height:44px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;border:2px solid #2A2A2A;background:#fff;color:#1C2024;font:700 13px Inter,sans-serif;cursor:pointer}
+.mando[aria-pressed=true]{background:var(--herba);color:#fff}
+.mando .ico{width:20px;height:20px}
+.informe{margin-top:24px;display:grid;gap:10px;padding:20px 24px;background:var(--panel);border:2px solid var(--trazo);border-radius:18px;box-shadow:5px 5px 0 var(--sombra)}
+.informe ul{list-style:disc;padding-left:20px;display:grid;gap:4px}
+.informe .vista{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:6px}
+.informe .vista img{width:min(320px,100%);aspect-ratio:2/1;object-fit:cover;border:2px solid var(--trazo);border-radius:10px}
+.informe .vista p{flex:1 1 220px;font-size:14px;color:var(--suave)}
+
+/* ====== FOTOS, TAREFAS, NFC, NORMATIVA E PADLET ====== */
+.foto{margin:0;border:2px solid var(--trazo);border-radius:18px;overflow:hidden;box-shadow:5px 5px 0 var(--sombra);background:var(--panel)}
+.foto img{width:100%;height:auto}
+.foto figcaption{padding:10px 14px;font-size:14px;color:var(--suave);border-top:2px solid var(--trazo)}
+.fotos2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;align-items:start}
+.ferrgrupos{display:grid;gap:14px}
+.subgrupo{font-size:20px;margin-top:12px}
+.subgrupo:first-child{margin-top:0}
+.ferr .nome{justify-content:flex-start}
+.ferr .nome>.ico{margin-left:auto}
+.ferr .ic{width:40px;height:40px;border-radius:10px;border:2px solid var(--trazo);display:grid;place-items:center;flex:none}
+.ferr .ic .ico{width:26px;height:26px;stroke-width:2.4}
+.tarefas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px}
+.tarefa{display:flex;flex-direction:column;gap:10px;padding:18px 20px;background:var(--panel);border:2px solid var(--trazo);border-radius:16px;box-shadow:4px 4px 0 var(--sombra);text-decoration:none;color:var(--ink);transition:transform .12s,box-shadow .12s}
+a.tarefa:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--sombra)}
+.tarefa .cab2{display:flex;align-items:center;gap:12px}
+.tarefa .cab2 .ic{width:44px;height:44px;border-radius:12px;border:2px solid var(--trazo);display:grid;place-items:center;flex:none}
+.tarefa .cab2 .ic .ico{width:28px;height:28px}
+.tarefa .etq{font-size:13px;font-weight:700;color:var(--suave)}
+.tarefa h3{font-size:18px}
+.tarefa p{color:var(--suave);font-size:15px}
+.tarefa .ir{margin-top:auto;font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px}
+.taboa{width:100%;border-collapse:separate;border-spacing:0;border:2px solid var(--trazo);border-radius:14px;overflow:hidden;background:var(--panel)}
+.taboa th,.taboa td{padding:12px 16px;text-align:left;vertical-align:top;border-bottom:2px solid var(--trazo)}
+.taboa tr:last-child td{border-bottom:0}
+.taboa th{background:var(--vino);color:#F5F3EF;font:600 15px Lexend,Inter,sans-serif}
+.taboa td:first-child{font-weight:700;white-space:nowrap}
+@media (max-width:600px){.taboa td:first-child{white-space:normal}}
+.info{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:2px solid var(--trazo);border-radius:12px;background:#DCEFF9;color:#1C2024}
+.info b{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--ceo);border:2px solid #1C2024;font:700 15px Lexend,Inter,sans-serif}
+.nfcpasos li b{font-size:17px}
+.norma{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:22px}
+.norma article{display:flex;flex-direction:column;gap:12px;padding:22px;background:var(--panel);border:2px solid var(--trazo);border-radius:18px;box-shadow:5px 5px 0 var(--sombra)}
+.norma .selo2{width:54px;height:54px;border-radius:14px;border:2px solid var(--trazo);display:grid;place-items:center}
+.norma .selo2 .ico{width:32px;height:32px}
+.norma p{color:var(--suave)}
+.norma .botons{margin-top:auto}
+.padlet{border:2px solid var(--trazo);border-radius:18px;overflow:hidden;box-shadow:5px 5px 0 var(--sombra);background:var(--panel)}
+.padlet iframe{display:block;width:100%;height:clamp(520px,75vh,820px);border:0}
+.padlet .baleiro{margin:18px}
+.padlet code{background:var(--zona);padding:2px 6px;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
+.c-tar{background:var(--herba);color:#fff;--ac:var(--herba)}
+
+/* ====== PÉ ====== */
+.pe{background:var(--vino);color:#F5F3EF;margin-top:clamp(32px,5vw,64px)}
+.pe .envolt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px;padding-block:28px}
+.pe p{font-size:14px;color:#DCD9C3;margin-top:4px}
+.pe a{color:#F5F3EF}
+.pe .ligas{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a class="saltar" href="#contido">Saltar ao contido</a>
+
+<!-- ====== ICONAS (debuxos reutilizables) ====== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-qr" viewBox="0 0 48 48"><rect x="6" y="6" width="14" height="14" rx="2"/><rect x="28" y="6" width="14" height="14" rx="2"/><rect x="6" y="28" width="14" height="14" rx="2"/><rect x="10.5" y="10.5" width="5" height="5" fill="var(--ac,currentColor)"/><rect x="32.5" y="10.5" width="5" height="5" fill="var(--ac,currentColor)"/><rect x="10.5" y="32.5" width="5" height="5" fill="var(--ac,currentColor)"/><path d="M28 28h5v5h-5zM37 28h5M28 38v4M33 37h4v5M42 33v9"/></symbol>
+  <symbol id="i-ra" viewBox="0 0 48 48"><rect x="8" y="10" width="20" height="32" rx="4"/><path d="M15 37h6"/><path d="M30 8l9 4.5v10L30 27l-9-4.5v-10z" fill="var(--ac,none)"/><path d="M21 12.5l9 4.5 9-4.5M30 17v10"/></symbol>
+  <symbol id="i-rv" viewBox="0 0 48 48"><path d="M10 16h28a5 5 0 0 1 5 5v9a5 5 0 0 1-5 5h-8l-3-5h-6l-3 5h-8a5 5 0 0 1-5-5v-9a5 5 0 0 1 5-5z" fill="var(--ac,none)"/><circle cx="16" cy="25" r="4" fill="#F5F3EF"/><circle cx="32" cy="25" r="4" fill="#F5F3EF"/><path d="M12 16l3-6h18l3 6"/></symbol>
+  <symbol id="i-meta" viewBox="0 0 48 48"><circle cx="24" cy="20" r="13" fill="var(--ac,none)"/><ellipse cx="24" cy="20" rx="5.5" ry="13"/><path d="M11 20h26"/><ellipse cx="24" cy="41" rx="15" ry="3.5"/><path d="M24 33v4.5"/></symbol>
+  <symbol id="i-ia" viewBox="0 0 48 48"><path d="M22 6c1.6 9 4.5 11.9 13.5 13.5C26.5 21.1 23.6 24 22 33c-1.6-9-4.5-11.9-13.5-13.5C17.5 17.9 20.4 15 22 6z" fill="var(--ac,none)"/><path d="M37 28c.8 4 2 5.2 6 6-4 .8-5.2 2-6 6-.8-4-2-5.2-6-6 4-.8 5.2-2 6-6zM11 34c.5 2.5 1.3 3.3 3.8 3.8-2.5.5-3.3 1.3-3.8 3.8-.5-2.5-1.3-3.3-3.8-3.8 2.5-.5 3.3-1.3 3.8-3.8z"/></symbol>
+  <symbol id="i-360" viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="var(--ac,none)"/><ellipse cx="24" cy="24" rx="15" ry="5.5"/><ellipse cx="24" cy="24" rx="5.5" ry="15"/><path d="M5 28c2 6 9 10 19 10s17-4 19-10"/><path d="M39 33l4-5 1 6"/></symbol>
+  <symbol id="i-lig" viewBox="0 0 48 48"><path d="M20 28l8-8"/><path d="M22 14l3-3a8 8 0 0 1 12 12l-3 3" /><path d="M26 34l-3 3a8 8 0 0 1-12-12l3-3"/></symbol>
+  <symbol id="i-cont" viewBox="0 0 48 48"><rect x="6" y="11" width="36" height="26" rx="4" fill="var(--ac,none)"/><path d="M7 13l17 13 17-13"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-frecha" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-atras" viewBox="0 0 24 24"><path d="M19 12H6M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-esq" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-der" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-arte" viewBox="0 0 48 48"><rect x="6" y="6" width="14" height="14" rx="2"/><rect x="6" y="28" width="14" height="14" rx="2"/><rect x="28" y="6" width="14" height="14" rx="2" fill="var(--ac,none)"/><path d="M27 33c3-6 15-6 15 2 0 5-5 7-8 5s-2-4-4-3-5-1-3-4z"/></symbol>
+  <symbol id="i-cubo" viewBox="0 0 48 48"><path d="M24 6l15 8v20l-15 8-15-8V14z" fill="var(--ac,none)"/><path d="M9 14l15 8 15-8M24 22v20"/></symbol>
+  <symbol id="i-mexp" viewBox="0 0 48 48"><path d="M20 5l12 6.5v14L20 32 8 25.5v-14z" fill="var(--ac,none)"/><path d="M8 11.5L20 18l12-6.5M20 18v14"/><circle cx="34" cy="35" r="6.5"/><path d="M38.8 39.8l5 5"/></symbol>
+  <symbol id="i-mver" viewBox="0 0 48 48"><path d="M24 4l11 6v12l-11 6-11-6V10z" fill="var(--ac,none)"/><path d="M13 10l11 6 11-6M24 16v12"/><path d="M6 38c5-5.5 11-8 18-8s13 2.5 18 8c-5 5.5-11 8-18 8S11 43.5 6 38z"/><circle cx="24" cy="38" r="3.5"/></symbol>
+  <symbol id="i-mcre" viewBox="0 0 48 48"><path d="M20 5l12 6.5v14L20 32 8 25.5v-14z" fill="var(--ac,none)"/><path d="M8 11.5L20 18l12-6.5M20 18v14"/><path d="M29 43l2-7 10-10 5 5-10 10z"/></symbol>
+  <symbol id="i-modelo" viewBox="0 0 48 48"><path d="M20 10l13 7v15l-13 7-13-7V17z" fill="var(--ac,none)"/><path d="M7 17l13 7 13-7M20 24v15"/><path d="M38 3c.7 3.3 1.9 4.5 5 5.2-3.1.7-4.3 1.9-5 5.2-.7-3.3-1.9-4.5-5-5.2 3.1-.7 4.3-1.9 5-5.2z"/></symbol>
+  <symbol id="i-repo" viewBox="0 0 48 48"><path d="M24 6l16 8-16 8-16-8z" fill="var(--ac,none)"/><path d="M8 22l16 8 16-8M8 30l16 8 16-8"/></symbol>
+  <symbol id="i-corpo" viewBox="0 0 48 48"><path d="M16 6L6 12l4 9 5-2v23h18V19l5 2 4-9-10-6c-1 4-4 6-8 6s-7-2-8-6z" fill="var(--ac,none)"/><path d="M24 22c-3 0-5 2.5-5 5.5 0 4 5 7.5 5 7.5s5-3.5 5-7.5c0-3-2-5.5-5-5.5z" fill="#F5F3EF"/></symbol>
+  <symbol id="i-museo" viewBox="0 0 48 48"><path d="M6 18L24 7l18 11z" fill="var(--ac,none)"/><path d="M10 21v15M18 21v15M30 21v15M38 21v15M6 40h36"/></symbol>
+  <symbol id="i-nfc" viewBox="0 0 48 48"><rect x="5" y="12" width="26" height="24" rx="4" fill="var(--ac,none)"/><path d="M13 20c2 2 2 6 0 8M18 17c4 4 4 10 0 14M36 16c4 4 4 12 0 16M41 11c6 6 6 20 0 26"/></symbol>
+  <symbol id="i-movil" viewBox="0 0 48 48"><rect x="14" y="5" width="20" height="38" rx="4" fill="var(--ac,none)"/><path d="M21 37h6"/></symbol>
+  <symbol id="i-tarefa" viewBox="0 0 48 48"><rect x="10" y="8" width="28" height="34" rx="4" fill="var(--ac,none)"/><rect x="18" y="4.5" width="12" height="7" rx="2" fill="#F5F3EF"/><path d="M17 26l5 5 9-10"/></symbol>
+  <symbol id="i-lei" viewBox="0 0 48 48"><path d="M12 5h18l8 8v30H12z" fill="var(--ac,none)"/><path d="M30 5v8h8M18 22h14M18 28h14M18 34h9"/></symbol>
+  <symbol id="i-escudo" viewBox="0 0 48 48"><path d="M24 5l15 6v11c0 10-6 17-15 21C15 39 9 32 9 22V11z" fill="var(--ac,none)"/><path d="M17 24l5 5 9-10"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 48 48"><path d="M7 9h34v23H22l-8 7v-7H7z" fill="var(--ac,none)"/><path d="M14 18h20M14 24h13"/></symbol>
+  <symbol id="i-curso" viewBox="0 0 48 48"><path d="M8 10h14a4 4 0 0 1 4 4v26a3 3 0 0 0-3-3H8z" fill="var(--ac,none)"/><path d="M40 10H26a4 4 0 0 0-4 4v26a3 3 0 0 1 3-3h15z"/></symbol>
+  <symbol id="i-padlet" viewBox="0 0 48 48"><rect x="6" y="6" width="16" height="16" rx="3" fill="var(--ac,none)"/><rect x="26" y="6" width="16" height="16" rx="3"/><rect x="6" y="26" width="16" height="16" rx="3"/><rect x="26" y="26" width="16" height="16" rx="3" fill="var(--ac,none)"/></symbol>
+</svg>
+
+<header class="cab">
+  <div class="envolt">
+    <a class="marca" href="#contido"><span class="selo">360</span>Estudio 360</a>
+  </div>
+  <div class="franxa" aria-hidden="true"><i style="background:#27A7E1"></i><i style="background:#2E7A0E"></i><i style="background:#6AAE1E"></i><i style="background:#DCD9C3"></i><i style="background:#557A88"></i><i style="background:#6A3F28"></i><i style="background:#A9554F"></i><i style="background:#38242B"></i></div>
+</header>
+
+<main id="contido" tabindex="-1">
+<section class="paxina" data-ruta="estudio-360" aria-labelledby="t-e360">
+  <header class="cabpax c-e360">
+    <div class="envolt">
+      <div>
+        
+        <h1 id="t-e360" tabindex="-1">Estudio 360</h1>
+        <p class="lead">Crea prompts para xerar imaxes equirectangulares con IA e prepara o resultado para Delightex Edu ou calquera visor 360°. Todo funciona no teu navegador.</p>
+      </div>
+      <div class="ilus" style="--ac:var(--lima)"><svg class="ico"><use href="#i-360"/></svg></div>
+    </div>
+  </header>
+  <div class="envolt bloque">
+    <div class="pestanas" role="group" aria-label="Pasos do Estudio 360">
+      <button type="button" class="pest" data-paso="deseno" aria-pressed="true">1 · Crear o prompt</button>
+      <button type="button" class="pest" data-paso="preparar" aria-pressed="false">2 · Preparar a imaxe</button>
+    </div>
+
+    <!-- Paso 1 -->
+    <div id="e360-deseno">
+      <div class="explica">
+        <svg width="200" height="100" viewBox="0 0 200 100" role="img" aria-label="Rectángulo 2:1: 360 graos en horizontal por 180 graos en vertical">
+          <rect x="1" y="1" width="198" height="98" rx="6" fill="#27A7E1" stroke="#2A2A2A" stroke-width="2"/>
+          <rect x="2" y="50" width="196" height="48" fill="#2E7A0E"/>
+          <line x1="50" y1="1" x2="50" y2="99" stroke="#8FD0EE"/><line x1="100" y1="1" x2="100" y2="99" stroke="#8FD0EE"/><line x1="150" y1="1" x2="150" y2="99" stroke="#8FD0EE"/>
+          <line x1="1" y1="50" x2="199" y2="50" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="6 4"/>
+          <text x="100" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#1C2024" font-family="Inter,sans-serif">360° lonxitude</text>
+          <text x="100" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF" font-family="Inter,sans-serif">180° latitude</text>
+        </svg>
+        <div>
+          <h2>Por que 2:1 e por que tantos píxeles?</h2>
+          <p>A proxección equirectangular desprega unha esfera completa: 360° en horizontal e 180° en vertical, por iso a imaxe é o dobre de ancha ca de alta. Nun visor de realidade virtual só ves unha pequena parte da imaxe cada vez, así que precisa polo menos 4096 × 2048 px para non verse pixelada (8192 × 4096 é o ideal).</p>
+        </div>
+      </div>
+      <div class="e360cols">
+        <form class="caixa" id="e360-form" novalidate>
+          <h2>Como queres a imaxe?</h2>
+          <div class="campo"><label for="e360-place">Lugar ou escena principal <span class="axuda">(mellor en inglés; se o enches, substitúe a temática)</span></label><input class="entrada" id="e360-place" data-campo="place" placeholder="p. ex. the Giza pyramids and the Great Sphinx" autocomplete="off"></div>
+          <div class="campo"><label for="e360-details">Elementos que deben aparecer <span class="axuda">(opcional)</span></label><input class="entrada" id="e360-details" data-campo="details" placeholder="p. ex. camels, a caravan, palm trees along the Nile" autocomplete="off"></div>
+          <div class="grella2">
+            <div class="campo"><label for="e360-theme">Temática predefinida</label><select class="entrada" id="e360-theme" data-campo="theme"></select></div>
+            <div class="campo"><label for="e360-style">Estilo</label><select class="entrada" id="e360-style" data-campo="style"></select></div>
+            <div class="campo"><label for="e360-light">Iluminación</label><select class="entrada" id="e360-light" data-campo="light"></select></div>
+            <div class="campo"><label for="e360-weather">Clima e atmosfera</label><select class="entrada" id="e360-weather" data-campo="weather"></select></div>
+            <div class="campo"><label for="e360-camera">Punto de vista</label><select class="entrada" id="e360-camera" data-campo="camera"></select></div>
+            <div class="campo"><label for="e360-palette">Paleta de cor</label><select class="entrada" id="e360-palette" data-campo="palette"></select></div>
+          </div>
+          <div class="campo"><label for="e360-tool">Onde vas xerar a imaxe?</label><select class="entrada" id="e360-tool" data-campo="tool"></select></div>
+          <p class="nota" id="e360-tip"></p>
+          <button class="btn verde" type="submit" style="min-height:52px">Crear prompt</button>
+        </form>
+        <div class="caixa">
+          <div class="titsec" style="margin:0;align-items:center"><h2 id="e360-tit">Prompt para ChatGPT</h2><span class="contador" id="e360-cars"></span></div>
+          <p class="cambiado" role="status" id="e360-cambio" hidden>Cambiaches a configuración. Preme «Crear prompt» para actualizalo.</p>
+          <div class="prompt baleiro" id="e360-prompt">Escribe o lugar, escolle as opcións e preme «Crear prompt».</div>
+          <button class="btn ceo" type="button" id="e360-copiar" disabled style="min-height:52px">Copiar prompt</button>
+          <div class="botons">
+            <a class="btn peq" id="e360-gemini" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" aria-disabled="true">Copiar e abrir en Gemini</a>
+            <a class="btn peq lima" id="e360-chatgpt" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" aria-disabled="true">Copiar e abrir en ChatGPT</a>
+            <a class="btn peq area" id="e360-claude" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" aria-disabled="true">Copiar e abrir en Claude</a>
+          </div>
+          <p class="msx" role="status" id="e360-msx" hidden></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paso 2 -->
+    <div id="e360-preparar" hidden>
+      <div class="caixa" style="flex:none">
+        <h2>Prepara a imaxe para Delightex Edu</h2>
+        <p style="color:var(--suave)">Carga a imaxe que che deu a IA. A ferramenta déixaa en formato equirectangular 2:1 exacto (completa o ceo e o chan ou recorta se fai falta), funde os bordos para que non se vexa a costura e escálaa á resolución que escollas. Todo se fai no teu navegador.</p>
+        <div class="controis">
+          <button class="btn verde" type="button" id="e360-cargar">Cargar imaxe</button>
+          <input type="file" id="e360-ficheiro" accept="image/*" hidden>
+          <div class="campo" style="flex:0 1 300px"><label for="e360-res">Resolución final</label>
+            <select class="entrada" id="e360-res"><option value="4096">4096 × 2048 px (recomendada)</option><option value="8192">8192 × 4096 px (máxima, só ordenador)</option></select></div>
+          <label class="marcar"><input type="checkbox" id="e360-fundir" checked>Fundir os bordos esquerdo e dereito</label>
+          <button class="btn ceo" type="button" id="e360-descargar" disabled style="margin-left:auto">Descargar JPG para Delightex</button>
+        </div>
+        <p class="estado" role="status" id="e360-desc"></p>
+      </div>
+      <div class="visor" id="e360-visor">
+        <canvas id="e360-lenzo" aria-label="Visor 360: arrastra para mirar arredor"></canvas>
+        <div class="soltar" id="e360-soltar">
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#2E7A0E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+          <b>Arrastra aquí a imaxe xerada</b>
+          <p>Ou preme «Cargar imaxe». Verás o resultado xa preparado en 360°, tal como se verá en Delightex.</p>
+        </div>
+        <div class="preparando" id="e360-preparando" role="status" hidden>Preparando a imaxe…</div>
+        <div class="mandos" id="e360-mandos" hidden>
+          <button class="mando" type="button" data-accion="esq" aria-label="Xirar á esquerda"><svg class="ico"><use href="#i-esq"/></svg></button>
+          <button class="mando" type="button" data-accion="der" aria-label="Xirar á dereita"><svg class="ico"><use href="#i-der"/></svg></button>
+          <button class="mando" type="button" data-accion="achegar" aria-label="Achegar"><svg class="ico"><use href="#i-mais"/></svg></button>
+          <button class="mando" type="button" data-accion="afastar" aria-label="Afastar"><svg class="ico"><use href="#i-menos"/></svg></button>
+          <button class="mando" type="button" data-accion="auto" aria-pressed="false">Xiro automático</button>
+          <button class="mando" type="button" data-accion="centrar">Centrar</button>
+        </div>
+      </div>
+      <p class="msx mal" role="status" id="e360-erro" hidden style="margin-top:16px"></p>
+      <section class="informe" id="e360-informe" hidden>
+        <h3>Que se fixo</h3>
+        <p id="e360-dims"></p>
+        <ul id="e360-pasos"></ul>
+        <p class="msx mal" id="e360-branda" hidden></p>
+        <div class="vista"><img id="e360-miniatura" alt="Vista previa da imaxe preparada"><p>Se a descarga non comeza, fai clic dereito (ou mantén premida) a vista previa e escolle «Gardar imaxe»: gárdase a resolución completa.</p></div>
+      </section>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="pe">
+  <div class="envolt">
+    <div><b>Estudio 360</b><p>Prompts para imaxes 360° con IA e preparación para visores de realidade virtual. Todo funciona no teu navegador.</p></div>
+  </div>
+</footer>
+
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Copiar ao portapapeis ---------- */
+function copiarTexto(texto){
+  let ok = false;
+  try {
+    const t = document.createElement('textarea');
+    t.value = texto; t.setAttribute('readonly','');
+    Object.assign(t.style,{position:'fixed',top:'0',left:'0',opacity:'0'});
+    document.body.appendChild(t); t.focus(); t.select(); t.setSelectionRange(0, texto.length);
+    ok = document.execCommand('copy'); document.body.removeChild(t);
+  } catch { ok = false; }
+  if (ok) return Promise.resolve(true);
+  return navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(texto).then(() => true, () => false) : Promise.resolve(false);
+}
+
+/* =========================================================
+   ESTUDIO 360 · 1) Xerador de prompts
+   Cada opción: [valor, texto no menú, texto que vai ao prompt]
+   ========================================================= */
+const OP = {
+  theme:[
+    ['arquitectura','Arquitectura','a grand neoclassical atrium with a coffered vaulted ceiling, rows of marble columns, tall arched windows and a polished stone floor'],
+    ['naturaleza','Natureza','a pristine alpine valley with a mirror-like glacial lake, dense pine forests, wildflower meadows and snow-capped peaks all around'],
+    ['ciudad','Cidade','a lively European city square with historic facades, street cafes with terraces, a stone fountain and tree-lined streets'],
+    ['historico','Histórico','the ancient Roman Forum at its height, with temples, triumphal arches, marble columns and a busy marketplace'],
+    ['educativo','Espazo educativo','a bright modern learning space with flexible furniture, large windows, interactive screens, plants and maker stations'],
+    ['submarino','Submarino','a vibrant tropical coral reef seen from the sea floor, with shafts of sunlight, schools of fish, sea turtles and swaying kelp'],
+    ['fantasia','Fantasía','an enchanted realm of floating islands with overgrown ruins, giant bioluminescent trees and waterfalls falling into clouds'],
+    ['scifi','Ciencia ficción','the observation deck of an orbital space station with panoramic windows overlooking a ringed planet and holographic panels']
+  ],
+  style:[
+    ['photo','Fotorrealista','Photorealistic, like a high-end 360 camera photo, extremely sharp and detailed, natural colours, high dynamic range'],
+    ['render','Render 3D cinematográfico','Cinematic photorealistic 3D render, physically based materials, global illumination, extremely detailed'],
+    ['concept','Concept art dixital','Epic, highly detailed digital painting, concept art quality'],
+    ['watercolor','Acuarela','Detailed watercolour illustration with soft washes and visible paper texture'],
+    ['oil','Óleo','Detailed oil painting with visible brushstrokes'],
+    ['lowpoly','Low poly','Clean stylised low poly 3D with flat shading'],
+    ['cel','Ilustración cel-shaded','Cel-shaded illustration with clean line art and flat colours'],
+    ['sketch','Bosquexo a lapis','Detailed pencil sketch with fine hatching on paper']
+  ],
+  light:[
+    ['','Sen especificar',''],
+    ['sunrise','Amencer','at sunrise, with a soft pink and peach sky'],
+    ['morning','Luz suave de mañá','in soft, fresh morning light'],
+    ['midday','Mediodía con sol','under a bright midday sun with crisp shadows'],
+    ['golden','Hora dourada','at golden hour, with warm light and long soft shadows'],
+    ['sunset','Solpor','at sunset, with a glowing orange and pink sky'],
+    ['blue','Hora azul','at blue hour twilight, with cool tones and the first lights on'],
+    ['night','Noite','at night, under moonlight and a starry sky, with warm artificial lights'],
+    ['overcast','Nubrado, luz difusa','under an overcast sky with soft, even light'],
+    ['volumetric','Raios de luz volumétricos','with dramatic volumetric light and god rays'],
+    ['neon','Neon e luz artificial','lit by vivid neon lights with coloured reflections']
+  ],
+  weather:[
+    ['','Sen especificar',''],
+    ['clear','Despexado','clear sky'],
+    ['fog','Néboa','light fog'],
+    ['rain','Choiva lixeira','light rain and wet reflective surfaces'],
+    ['snow','Neve','gently falling snow'],
+    ['storm','Treboada','dramatic storm clouds'],
+    ['mist','Brétema máxica','magical glowing mist']
+  ],
+  camera:[
+    ['eye','Á altura dos ollos','The camera stands at eye level (1.6 m) in the middle of the scene'],
+    ['ground','A rentes do chan','The camera is placed low, close to the ground, in the middle of the scene'],
+    ['elevated','Elevado (dron)','The camera floats about 20 m above the ground, like a drone, in the middle of the scene'],
+    ['center','Centro dunha sala','The camera stands in the centre of the space']
+  ],
+  palette:[
+    ['','Sen especificar',''],
+    ['natural','Natural','natural colours'],
+    ['warm','Cálida','a warm colour palette'],
+    ['cool','Fría','a cool colour palette'],
+    ['pastel','Pastel','a pastel colour palette'],
+    ['vibrant','Vibrante','vibrant, saturated colours'],
+    ['mono','Monocroma','a monochrome palette']
+  ],
+  tool:[
+    ['chatgpt','ChatGPT','O prompt pide 3840 × 1920 px (2:1), o máximo que admite ChatGPT. Se che devolve outro tamaño, o paso 2 axústao.'],
+    ['gemini','Gemini','O prompt pide formato 21:9 e resolución 4K, o máis próximo a 2:1 que ofrece Gemini. Se podes escoller a resolución, escolle a máxima. O paso 2 converte o 21:9 en 2:1.'],
+    ['midjourney','Midjourney','Usa --ar 2:1. Despois aplica o «Upscale» de Midjourney antes de descargala.'],
+    ['sd','Stable Diffusion / Flux','Xera a 2048 × 1024 e amplía cun upscaler. Inclúe prompt negativo.']
+  ]
+};
+const NEG = 'visible seam, tilted horizon, distorted poles, fisheye circle, vignette, frame, border, cropped, split image, collage, text, watermark, logo, blurry, low resolution';
+const txt = (campo, valor) => (OP[campo].find(o => o[0]===valor) || ['','',''])[2];
+const nomeFerr = v => (OP.tool.find(o => o[0]===v) || ['', v])[1];
+const PREDET = {place:'', details:'', theme:'naturaleza', style:'photo', light:'golden', weather:'', camera:'eye', palette:'', tool:'chatgpt'};
+
+function xerarPrompt(e){
+  let t = e.place.trim() || txt('theme', e.theme);
+  if (e.details.trim()) t += ', featuring ' + e.details.trim();
+  const n = [e.light ? txt('light', e.light) : '', e.weather ? 'with ' + txt('weather', e.weather) : ''].filter(Boolean).join(', ');
+  const r = txt('style', e.style) + (e.palette ? ', with ' + txt('palette', e.palette) : '');
+  const cam = txt('camera', e.camera);
+  const l = `A 360° equirectangular panorama of ${t}${n ? ', ' + n : ''}.`;
+  const o = `${cam}, so the scene surrounds the viewer in every direction: the main view is in the centre of the image and the scene continues behind the viewer, wrapping around to the left and right edges.`;
+  const i = 'Single image in equirectangular projection covering 360° horizontally and 180° vertically, exactly like a photo from a 360 camera. High resolution: minimum 4096 × 2048 px, ideally 8192 × 4096 px. Perfectly straight horizon across the exact middle of the image. The left and right edges must join seamlessly. The top edge is open sky and the bottom edge is the ground directly below the camera, with no important objects there. No text, no watermark, no frame, no borders, no fisheye circle, no collage.';
+  if (e.tool === 'midjourney') return `360° equirectangular panorama, ${t}${n ? ', ' + n : ''}, ${cam.toLowerCase()}, ${r.toLowerCase()}, equirectangular projection, 360x180 spherical panorama, straight horizon in the middle, seamless edges, high resolution (minimum 4096 x 2048 px, ideally 8192 x 4096 px) --ar 2:1 --no text, watermark, frame, border, seam, fisheye`;
+  if (e.tool === 'sd') return `360 equirectangular panorama, ${t}${n ? ', ' + n : ''}, ${cam.toLowerCase()}, ${r.toLowerCase()}, equirectangular projection, 360x180 spherical panorama, straight horizon in the middle, seamless left and right edges, masterpiece, ultra detailed\n\nSize: 2048 x 1024 (2:1), then upscale to minimum 4096 x 2048 px, ideally 8192 x 4096 px\n\nNegative prompt: ${NEG}`;
+  const u = e.tool === 'gemini' ? 'Output: aspect ratio 21:9 (the widest available), at the highest resolution available (4K).' : 'Output: one single image of exactly 3840 × 1920 pixels (2:1 landscape), at the highest quality.';
+  return [e.tool === 'gemini' ? 'Create an image.' : 'Generate an image.', l, o, r + '.', i, u].join(' ');
+}
+
+const form = document.getElementById('e360-form');
+const campos = [...form.querySelectorAll('[data-campo]')];
+campos.forEach(el => {
+  if (el.tagName === 'SELECT') el.innerHTML = OP[el.dataset.campo].map(([v,l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+  el.value = PREDET[el.dataset.campo];
+});
+const lerForm = () => Object.fromEntries(campos.map(el => [el.dataset.campo, el.value]));
+const $ = id => document.getElementById(id);
+let promptActual = '', estadoXerado = '';
+function actualizarCabeceira(){
+  const f = lerForm();
+  $('e360-tip').textContent = txt('tool', f.tool);
+  $('e360-tit').textContent = 'Prompt para ' + nomeFerr(f.tool);
+  $('e360-cambio').hidden = !promptActual || JSON.stringify(f) === estadoXerado;
+}
+form.addEventListener('input', actualizarCabeceira);
+form.addEventListener('change', actualizarCabeceira);
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = lerForm();
+  promptActual = xerarPrompt(f); estadoXerado = JSON.stringify(f);
+  const caixa = $('e360-prompt'); caixa.textContent = promptActual; caixa.classList.remove('baleiro');
+  $('e360-cars').textContent = promptActual.length + ' caracteres';
+  $('e360-copiar').disabled = false; $('e360-copiar').textContent = 'Copiar prompt'; $('e360-copiar').classList.replace('verde','ceo');
+  $('e360-chatgpt').href = 'https://chatgpt.com/?q=' + encodeURIComponent(promptActual);
+  $('e360-claude').href = 'https://claude.ai/new?q=' + encodeURIComponent(promptActual);
+  ['e360-gemini','e360-chatgpt','e360-claude'].forEach(id => $(id).setAttribute('aria-disabled','false'));
+  $('e360-msx').hidden = true;
+  actualizarCabeceira();
+});
+function mensaxePrompt(ok, onde){
+  const m = $('e360-msx'); m.hidden = false; m.className = 'msx ' + (ok ? 'ok' : 'mal');
+  if (!ok) m.textContent = 'O navegador bloqueou o portapapeis. Fai clic no texto do prompt (selecciónase enteiro) e cópiao con Ctrl+C (Cmd+C).';
+  else if (onde === 'Gemini') m.textContent = 'Prompt copiado. Abriuse Gemini: fai clic na caixa de texto, pega con Ctrl+V (Cmd+V en Mac) e envía. Gemini non admite recibir o prompt desde unha ligazón.';
+  else if (onde) m.textContent = `${onde} ábrese co prompt xa escrito. Se non aparecese, pégao con Ctrl+V (Cmd+V). Claude só xera imaxes se tes conectada unha ferramenta de imaxe.`;
+  else m.textContent = `Pégao en ${nomeFerr(lerForm().tool)} con Ctrl+V (Cmd+V en Mac). Cando teñas a imaxe, descárgaa e lévaa ao paso 2.`;
+}
+$('e360-copiar').addEventListener('click', () => copiarTexto(promptActual).then(ok => {
+  mensaxePrompt(ok, '');
+  if (ok) { $('e360-copiar').textContent = 'Prompt copiado!'; $('e360-copiar').classList.replace('ceo','verde'); }
+}));
+[['e360-gemini','Gemini'],['e360-chatgpt','ChatGPT'],['e360-claude','Claude']].forEach(([id, onde]) => {
+  $(id).addEventListener('click', e => {
+    if (!promptActual) { e.preventDefault(); return; }
+    copiarTexto(promptActual).then(ok => mensaxePrompt(ok, onde));
+  });
+});
+actualizarCabeceira();
+
+document.querySelector('.pestanas').addEventListener('click', e => {
+  const b = e.target.closest('[data-paso]'); if (!b) return;
+  document.querySelectorAll('.pest').forEach(p => p.setAttribute('aria-pressed', String(p===b)));
+  $('e360-deseno').hidden = b.dataset.paso !== 'deseno';
+  $('e360-preparar').hidden = b.dataset.paso !== 'preparar';
+});
+
+/* =========================================================
+   ESTUDIO 360 · 2) Preparación da imaxe (2:1, bordos, escala)
+   ========================================================= */
+const lenzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function procesar(img, ancho, fundir){
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, prop = W / H, pasos = [];
+  let base;
+  if (prop > 2.01) {
+    const alto = Math.round(W / 2), off = Math.round((alto - H) / 2);
+    base = lenzo(W, alto); const g = base.getContext('2d'); g.imageSmoothingQuality = 'high';
+    const tira = Math.max(2, Math.round(H * .015));
+    g.drawImage(img, 0, 0, W, tira, 0, 0, W, off + 2);
+    g.drawImage(img, 0, H - tira, W, tira, 0, off + H - 2, W, alto - off - H + 2);
+    g.drawImage(img, 0, off);
+    const T = Math.round(H * .04);
+    for (const [y0, a, b] of [[off, 0, 1], [off + H - T, 1, 0]]) {
+      const bloque = g.getImageData(0, y0, W, T), ref = g.getImageData(0, a === 0 ? off - 1 : off + H, W, 1).data, d = bloque.data;
+      for (let f = 0; f < T; f++) {
+        const s = a + (b - a) * (f / (T - 1 || 1)), k = (1 - s * s * (3 - 2 * s)) * .6;
+        for (let x = 0; x < W; x++) {
+          const i = (f * W + x) * 4, j = x * 4;
+          d[i] += (ref[j] - d[i]) * k; d[i+1] += (ref[j+1] - d[i+1]) * k; d[i+2] += (ref[j+2] - d[i+2]) * k;
+        }
+      }
+      g.putImageData(bloque, 0, y0);
+    }
+    pasos.push(`Proporción ${prop.toFixed(2).replace('.', ',')}:1 → 2:1: completouse o ceo e o chan (os polos) prolongando a imaxe.`);
+  } else if (prop < 1.99) {
+    const alto = Math.round(W / 2), y = Math.round((H - alto) / 2);
+    base = lenzo(W, alto); base.getContext('2d').drawImage(img, 0, y, W, alto, 0, 0, W, alto);
+    pasos.push(`Proporción ${prop.toFixed(2).replace('.', ',')}:1 → 2:1: recortouse unha franxa arriba e abaixo (${Math.round((1 - alto / H) * 100)} % da altura).`);
+  } else {
+    base = lenzo(W, H); base.getContext('2d').drawImage(img, 0, 0);
+    pasos.push('A proporción xa era 2:1.');
+  }
+  if (fundir) {
+    const w = base.width, h = base.height, bw = Math.max(8, Math.round(w * .025)), g = base.getContext('2d');
+    const A = g.getImageData(0, 0, bw, h), B = g.getImageData(w - bw, 0, bw, h), a = A.data, b = B.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < bw; x++) {
+      const s = .5 * (1 - x / bw), i = (y * bw + x) * 4, j = (y * bw + (bw - 1 - x)) * 4;
+      for (let c = 0; c < 3; c++) { const p = a[i+c], q = b[j+c]; a[i+c] = p + (q - p) * s; b[j+c] = q + (p - q) * s; }
+    }
+    g.putImageData(A, 0, 0); g.putImageData(B, w - bw, 0);
+    pasos.push('Bordos esquerdo e dereito fundidos para que non se note a costura.');
+  }
+  const oW = ancho, oH = ancho / 2;
+  let p = base;
+  if (p.width !== oW) {
+    while (p.width * 2 < oW || p.width / 2 > oW) {
+      const nw = p.width < oW ? p.width * 2 : Math.round(p.width / 2);
+      const c = lenzo(nw, Math.round(nw / 2)), g = c.getContext('2d');
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(p, 0, 0, c.width, c.height); p = c;
+    }
+    const c = lenzo(oW, oH), g = c.getContext('2d');
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(p, 0, 0, oW, oH); p = c;
+    pasos.push(`${base.width < oW ? 'Ampliada' : 'Reducida'} de ${base.width} × ${base.height} a ${oW} × ${oH} px.`);
+  }
+  const factor = oW / base.width;
+  if (factor > 1.05 && oW <= 4096) {
+    const g = p.getContext('2d'), peq = lenzo(Math.round(oW / 2), Math.round(oH / 2)), gp = peq.getContext('2d');
+    gp.imageSmoothingQuality = 'high'; gp.drawImage(p, 0, 0, peq.width, peq.height);
+    const gb = lenzo(oW, oH).getContext('2d'); gb.imageSmoothingQuality = 'high'; gb.drawImage(peq, 0, 0, oW, oH);
+    const D = g.getImageData(0, 0, oW, oH), m = gb.getImageData(0, 0, oW, oH).data, d = D.data, k = .45;
+    for (let i = 0; i < d.length; i += 4) { d[i] += (d[i] - m[i]) * k; d[i+1] += (d[i+1] - m[i+1]) * k; d[i+2] += (d[i+2] - m[i+2]) * k; }
+    g.putImageData(D, 0, 0);
+    pasos.push('Enfoque suave aplicado despois da ampliación.');
+  }
+  return {canvas: p, informe: {srcW: W, srcH: H, outW: oW, outH: oH, pasos, branda: factor > 2.2}};
+}
+
+/* ---------- Visor 360 (WebGL) ---------- */
+const visor = (() => {
+  const cv = $('e360-lenzo'), vista = {yaw: 0, pitch: 0, fov: 80};
+  let gl = null, tex = null, U = null, activo = false, raf = 0, auto = false, arrastre = null;
+  try { gl = cv.getContext('webgl', {antialias: false}) || cv.getContext('experimental-webgl'); } catch { gl = null; }
+  if (gl) {
+    const vs = 'attribute vec2 p; varying vec2 v; void main(){ v = p; gl_Position = vec4(p, 0.0, 1.0); }';
+    const fs = `precision highp float;
+      varying vec2 v; uniform sampler2D t; uniform float yaw; uniform float pitch; uniform float tf; uniform float aspect;
+      void main(){
+        vec3 d = normalize(vec3(v.x * tf * aspect, v.y * tf, -1.0));
+        float cp = cos(pitch), sp = sin(pitch);
+        d = vec3(d.x, d.y * cp - d.z * sp, d.y * sp + d.z * cp);
+        float cy = cos(yaw), sy = sin(yaw);
+        d = vec3(d.x * cy - d.z * sy, d.y, d.x * sy + d.z * cy);
+        float lon = atan(d.x, -d.z);
+        float lat = asin(clamp(d.y, -1.0, 1.0));
+        gl_FragColor = texture2D(t, vec2(fract(lon / 6.2831853 + 0.5), 0.5 - lat / 3.1415927));
+      }`;
+    const sh = (tipo, src) => { const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(pr); gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+    const ap = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
+    U = {yaw: gl.getUniformLocation(pr, 'yaw'), pitch: gl.getUniformLocation(pr, 'pitch'), tf: gl.getUniformLocation(pr, 'tf'), aspect: gl.getUniformLocation(pr, 'aspect')};
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (!tex) return;
+    arrastre = {x: e.clientX, y: e.clientY, yaw: vista.yaw, pitch: vista.pitch};
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    cv.style.cursor = 'grabbing';
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!arrastre) return;
+    const k = vista.fov * Math.PI / 180 / Math.max(cv.clientHeight, 1);
+    vista.yaw = arrastre.yaw - (e.clientX - arrastre.x) * k;
+    vista.pitch = Math.max(-1.48, Math.min(1.48, arrastre.pitch + (e.clientY - arrastre.y) * k));
+  });
+  const soltar = () => { arrastre = null; cv.style.cursor = 'grab'; };
+  cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', soltar);
+  cv.addEventListener('wheel', e => {
+    if (!tex) return; e.preventDefault();
+    vista.fov = Math.max(35, Math.min(110, vista.fov + (e.deltaY > 0 ? 5 : -5)));
+  }, {passive: false});
+  function cadro(){
+    raf = 0;
+    if (!activo) return;
+    if (gl && tex) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+      if (w && h) {
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        if (auto) vista.yaw += .0025;
+        gl.viewport(0, 0, w, h);
+        gl.uniform1f(U.yaw, vista.yaw); gl.uniform1f(U.pitch, vista.pitch);
+        gl.uniform1f(U.tf, Math.tan(vista.fov * Math.PI / 360)); gl.uniform1f(U.aspect, w / h);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+    }
+    raf = requestAnimationFrame(cadro);
+  }
+  return {
+    vista,
+    ok: !!gl,
+    activar(){ activo = true; if (!raf) raf = requestAnimationFrame(cadro); },
+    pausar(){ activo = false; },
+    set auto(v){ auto = v; },
+    get auto(){ return auto; },
+    centrar(){ vista.yaw = 0; vista.pitch = 0; vista.fov = 80; },
+    cargar(c){
+      if (!gl) return false;
+      let fonte = c;
+      const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+      if (c.width > max) { const r = lenzo(max, max / 2), g = r.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, r.width, r.height); fonte = r; }
+      if (!tex) tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, fonte);
+      this.centrar();
+      return true;
+    }
+  };
+})();
+
+/* ---------- Carga, procesamento e descarga ---------- */
+let imaxeOrixinal = null, nomeBase = '', resultado = null, blobResultado = null, urlMiniatura = '', descargas = null;
+if (window.claude && typeof window.claude.use === 'function') {
+  window.claude.use('downloads').then(d => { descargas = d; }).catch(() => {});
+}
+function amosarErro(t){ const e = $('e360-erro'); e.textContent = t; e.hidden = !t; }
+function procesarActual(){
+  if (!imaxeOrixinal) return;
+  const ancho = Number($('e360-res').value), fundir = $('e360-fundir').checked;
+  $('e360-preparando').hidden = false; $('e360-soltar').hidden = true; $('e360-descargar').disabled = true; amosarErro('');
+  setTimeout(() => {
+    try {
+      const {canvas, informe} = procesar(imaxeOrixinal, ancho, fundir);
+      resultado = canvas; visor.cargar(canvas);
+      $('e360-dims').innerHTML = `Orixinal: ${informe.srcW} × ${informe.srcH} px → Final: <strong>${informe.outW} × ${informe.outH} px (2:1)</strong>`;
+      $('e360-pasos').innerHTML = informe.pasos.map(p => `<li>${esc(p)}</li>`).join('');
+      const br = $('e360-branda');
+      br.hidden = !informe.branda;
+      br.textContent = informe.branda ? `A imaxe orixinal é pequena (${informe.srcW} px de largo), así que se ampliou moito e verase algo branda nas lentes. Ampliar non inventa detalle: para máis nitidez, xérala de novo pedindo 3840 × 1920 en ChatGPT ou 4K en Gemini.` : '';
+      $('e360-informe').hidden = false; $('e360-mandos').hidden = !visor.ok;
+      if (!visor.ok) amosarErro('O teu navegador non permite WebGL, así que o visor 360 non pode mostrarse (a descarga segue funcionando).');
+      canvas.toBlob(b => {
+        blobResultado = b;
+        if (urlMiniatura) URL.revokeObjectURL(urlMiniatura);
+        urlMiniatura = b ? URL.createObjectURL(b) : '';
+        $('e360-miniatura').src = urlMiniatura;
+        $('e360-descargar').disabled = !b;
+        if (!b) amosarErro('Non se puido crear o ficheiro.');
+        $('e360-preparando').hidden = true;
+      }, 'image/jpeg', .93);
+    } catch {
+      $('e360-preparando').hidden = true;
+      amosarErro(ancho > 4096 ? 'O teu dispositivo non ten memoria suficiente para 8192 px. Proba con 4096 × 2048.' : 'Non se puido procesar a imaxe.');
+    }
+  }, 30);
+}
+function cargarFicheiro(f){
+  if (!f) return;
+  if (!f.type.startsWith('image/')) { amosarErro('Ese ficheiro non é unha imaxe. Usa JPG, PNG ou WebP.'); return; }
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => { nomeBase = f.name.replace(/\.[^.]+$/, ''); imaxeOrixinal = img; procesarActual(); };
+  img.onerror = () => { URL.revokeObjectURL(url); amosarErro('Non se puido abrir a imaxe.'); };
+  img.src = url;
+}
+$('e360-cargar').addEventListener('click', () => { const i = $('e360-ficheiro'); i.value = ''; i.click(); });
+$('e360-ficheiro').addEventListener('change', e => cargarFicheiro(e.target.files && e.target.files[0]));
+$('e360-res').addEventListener('change', procesarActual);
+$('e360-fundir').addEventListener('change', procesarActual);
+const zona = $('e360-visor');
+zona.addEventListener('dragover', e => { e.preventDefault(); zona.classList.add('arrastre'); });
+zona.addEventListener('dragleave', () => zona.classList.remove('arrastre'));
+zona.addEventListener('drop', e => { e.preventDefault(); zona.classList.remove('arrastre'); cargarFicheiro(e.dataTransfer.files && e.dataTransfer.files[0]); });
+$('e360-mandos').addEventListener('click', e => {
+  const b = e.target.closest('[data-accion]'); if (!b) return;
+  const v = visor.vista;
+  switch (b.dataset.accion) {
+    case 'esq': v.yaw -= .35; break;
+    case 'der': v.yaw += .35; break;
+    case 'achegar': v.fov = Math.max(35, v.fov - 10); break;
+    case 'afastar': v.fov = Math.min(110, v.fov + 10); break;
+    case 'auto': visor.auto = !visor.auto; b.setAttribute('aria-pressed', String(visor.auto)); break;
+    case 'centrar': visor.centrar(); break;
+  }
+});
+$('e360-descargar').addEventListener('click', async () => {
+  if (!blobResultado || !resultado) return;
+  const nome = `${nomeBase || 'panorama'}-360-${resultado.width}x${resultado.height}.jpg`, estado = $('e360-desc');
+  estado.textContent = '';
+  if (descargas) {
+    try { await descargas.save({filename: nome, data: blobResultado}); estado.textContent = 'Imaxe gardada.'; }
+    catch (err) { estado.textContent = err && err.code === 'declined' ? 'Descarga cancelada.' : 'Non se puido descargar aquí: garda a vista previa de abaixo.'; }
+    return;
+  }
+  const url = URL.createObjectURL(blobResultado), a = document.createElement('a');
+  a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+});
+
+/* ---------- Arranque ---------- */
+visor.activar();
+}
+</script>
+</body>
+</html>
